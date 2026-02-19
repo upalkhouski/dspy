@@ -363,6 +363,36 @@ def test_gpt_5_chat_not_reasoning_model():
     assert lm.kwargs["temperature"] == 0.7
 
 
+@pytest.mark.parametrize("model_name", ["bedrock/amazon.nova-pro-v1:0", "bedrock_converse/anthropic.claude-3-5-sonnet-20241022-v2:0"])
+def test_bedrock_temperature_validation(model_name):
+    # Should raise ValueError when temperature is out of Bedrock's valid range [0, 1]
+    with pytest.raises(
+        ValueError,
+        match="Bedrock models require temperature to be between 0 and 1",
+    ):
+        dspy.LM(model=model_name, temperature=1.4)
+
+    with pytest.raises(
+        ValueError,
+        match="Bedrock models require temperature to be between 0 and 1",
+    ):
+        dspy.LM(model=model_name, temperature=-0.1)
+
+    # Should pass with valid temperature values
+    lm = dspy.LM(model=model_name, temperature=0.7)
+    assert lm.kwargs["temperature"] == 0.7
+
+    lm = dspy.LM(model=model_name, temperature=0.0)
+    assert lm.kwargs["temperature"] == 0.0
+
+    lm = dspy.LM(model=model_name, temperature=1.0)
+    assert lm.kwargs["temperature"] == 1.0
+
+    # Should pass with no temperature (uses model default)
+    lm = dspy.LM(model=model_name)
+    assert lm.kwargs["temperature"] is None
+
+
 def test_dump_state():
     lm = dspy.LM(
         model="openai/gpt-4o-mini",

@@ -84,6 +84,7 @@ class LM(BaseLM):
 
         # Handle model-specific configuration for different model families
         model_family = model.split("/")[-1].lower() if "/" in model else model.lower()
+        model_provider = model.split("/")[0].lower() if "/" in model else None
 
         # Recognize OpenAI reasoning models (o1, o3, o4, gpt-5 family)
         # Exclude non-reasoning variants like gpt-5-chat this is in azure ai foundry
@@ -104,6 +105,14 @@ class LM(BaseLM):
             if self.kwargs.get("rollout_id") is None:
                 self.kwargs.pop("rollout_id", None)
         else:
+            # Validate temperature for Bedrock models, which require temperature in [0, 1].
+            if model_provider in ("bedrock", "bedrock_converse") and temperature is not None:
+                if temperature < 0 or temperature > 1:
+                    raise ValueError(
+                        f"Bedrock models require temperature to be between 0 and 1, but got temperature={temperature}. "
+                        f"Please set temperature to a value in [0, 1] when using Bedrock models, "
+                        f"e.g., dspy.LM('{model}', temperature=0.7)"
+                    )
             self.kwargs = dict(temperature=temperature, max_tokens=max_tokens, **kwargs)
             if self.kwargs.get("rollout_id") is None:
                 self.kwargs.pop("rollout_id", None)
@@ -294,10 +303,10 @@ class LM(BaseLM):
     def _check_truncation(self, results):
         if self.model_type != "responses" and any(c.finish_reason == "length" for c in results["choices"]):
             logger.warning(
-                f"LM response was truncated due to exceeding max_tokens={self.kwargs['max_tokens']}. "
+                f"LM response was truncated due to exceeding max_tokens={self.kwargs.get('max_tokens')}. "
                 "You can inspect the latest LM interactions with `dspy.inspect_history()`. "
                 "To avoid truncation, consider passing a larger max_tokens when setting up dspy.LM. "
-                f"You may also consider increasing the temperature (currently {self.kwargs['temperature']}) "
+                f"You may also consider increasing the temperature (currently {self.kwargs.get('temperature')}) "
                 " if the reason for truncation is repetition."
             )
 
